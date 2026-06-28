@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NMGH Calendar of Activities</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --green-light:#e8f7ee;
+  --green-mint:#c8edd8;
+  --green-mid:#a0d8b8;
+  --green-deep:#2eaa6e;
+  --green-dark:#1a6b3a;
+  --green-darker:#0f4025;
+  --text-main:#1a3a22;
+  --text-sub:#3a6045;
+  --text-muted:#5a8060;
+  --border-c:rgba(100,190,130,0.35);
+  --border-strong:rgba(46,170,110,0.55);
+  --glass-bg:rgba(240,255,247,0.72);
+  --glass-bg2:rgba(220,250,235,0.60);
+  --radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:system-ui,-apple-system,sans-serif;
+  min-height:100vh;
+  background:
+    linear-gradient(135deg,rgba(200,237,216,0.92) 0%,rgba(168,222,196,0.88) 50%,rgba(200,237,216,0.92) 100%),
+    url('https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1600&q=60') center/cover no-repeat fixed;
+  color:var(--text-main);
+}
+/* ── bg image will be injected inline by JS ── */
+.bg-layer{position:fixed;inset:0;background-size:cover;background-position:center top;background-repeat:no-repeat;opacity:0.10;z-index:0;pointer-events:none;}
+.app-shell{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:1rem;}
+
+/* ─── HEADER ─── */
+.header{
+  background:var(--glass-bg);
+  border:0.5px solid var(--border-strong);
+  border-radius:14px;
+  padding:.85rem 1.1rem;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  margin-bottom:.75rem;
+  backdrop-filter:blur(18px);
+}
+.hdr-left{display:flex;align-items:center;gap:12px;}
+.badge{
+  background:rgba(46,170,110,0.18);
+  border:0.5px solid rgba(46,170,110,0.45);
+  border-radius:8px;padding:6px 10px;text-align:center;flex-shrink:0;
+}
+.badge-abbr{font-size:14px;font-weight:600;color:var(--green-dark);}
+.badge-sub{font-size:8px;color:var(--text-muted);letter-spacing:.06em;display:block;}
+.hdr-titles .title{font-size:17px;font-weight:600;color:var(--text-main);}
+.hdr-titles .sub{font-size:10px;color:var(--text-sub);margin-top:1px;}
+.hdr-right{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.btn{
+  font-size:11px;padding:5px 12px;border-radius:999px;cursor:pointer;
+  font-weight:500;display:inline-flex;align-items:center;gap:4px;
+  transition:all .12s;border:none;white-space:nowrap;
+}
+.btn-add{background:rgba(46,200,110,0.28);color:var(--green-darker);border:0.5px solid rgba(30,140,70,0.5);}
+.btn-add:hover{background:rgba(46,200,110,0.48);}
+.btn-print{background:rgba(50,130,255,0.18);color:#0c3a7a;border:0.5px solid rgba(50,130,255,0.38);}
+.btn-print:hover{background:rgba(50,130,255,0.32);}
+.btn-pdf{background:rgba(200,60,60,0.16);color:#6a1010;border:0.5px solid rgba(200,60,60,0.35);}
+.btn-pdf:hover{background:rgba(200,60,60,0.3);}
+.btn-msg{background:rgba(0,160,100,0.2);color:#004a2a;border:0.5px solid rgba(0,160,100,0.42);}
+.btn-msg:hover{background:rgba(0,160,100,0.35);}
+
+/* ─── NAV ROW ─── */
+.nav-row{display:flex;align-items:center;gap:8px;margin-bottom:.65rem;}
+.nav-btn{
+  background:var(--glass-bg);border:0.5px solid var(--border-strong);
+  border-radius:8px;padding:5px 12px;cursor:pointer;color:var(--text-main);
+  font-size:13px;font-weight:500;
+}
+.nav-btn:hover{background:rgba(180,255,210,0.6);}
+.month-label{
+  font-size:15px;font-weight:600;color:var(--text-main);flex:1;text-align:center;
+  background:var(--glass-bg);border-radius:8px;padding:5px;
+  backdrop-filter:blur(6px);border:0.5px solid var(--border-c);
+}
+
+/* ─── MAIN LAYOUT ─── */
+.main-layout{display:grid;grid-template-columns:1fr 200px;gap:10px;}
+
+/* ─── CALENDAR ─── */
+.cal-wrap{background:var(--glass-bg);border:0.5px solid var(--border-c);border-radius:14px;overflow:hidden;backdrop-filter:blur(14px);}
+.day-headers{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:rgba(100,210,140,0.32);border-bottom:0.5px solid var(--border-c);}
+.day-hdr{text-align:center;font-size:10px;color:var(--text-main);padding:6px 0;font-weight:600;letter-spacing:.05em;}
+.weeks{display:flex;flex-direction:column;}
+.week-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:0.5px solid rgba(100,180,120,0.12);}
+.week-row:last-child{border-bottom:none;}
+.day-cell{
+  min-height:66px;padding:3px 2px;
+  border-right:0.5px solid rgba(100,180,120,0.12);
+  background:rgba(225,255,238,0.18);
+  transition:background .1s;overflow:hidden;
+}
+.day-cell:hover{background:rgba(170,255,205,0.28);}
+.day-cell:last-child{border-right:none;}
+.day-cell.other-month .day-num{color:rgba(60,120,80,0.3);}
+.day-cell.today{background:rgba(46,210,120,0.18);}
+.day-cell.today .day-num{
+  background:var(--green-deep);color:#fff;border-radius:50%;
+  width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:10px;
+}
+.day-num{font-size:10px;color:var(--text-sub);font-weight:600;margin-bottom:2px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;}
+
+/* event bars */
+.ev-bar{
+  font-size:8.5px;font-weight:600;border-radius:3px;padding:2px 4px;
+  margin-bottom:1px;cursor:pointer;line-height:1.3;
+  display:flex;align-items:center;gap:2px;overflow:hidden;
+}
+.ev-bar:hover{filter:brightness(0.9);}
+.ev-bar .bar-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ev-bar .bar-del{
+  display:none;font-size:9px;background:rgba(180,0,0,0.18);
+  border:none;border-radius:2px;cursor:pointer;padding:1px 3px;
+  color:#800;line-height:1;flex-shrink:0;
+}
+.ev-bar:hover .bar-del{display:inline-flex;align-items:center;}
+.ev-bar.bar-start{border-radius:8px 3px 3px 8px;}
+.ev-bar.bar-end{border-radius:3px 8px 8px 3px;}
+.ev-bar.bar-single{border-radius:8px;}
+.ev-bar.bar-mid{border-radius:0;margin-left:-3px;margin-right:-3px;padding-left:3px;}
+.ev-bar.bar-start-only{border-radius:8px 0 0 8px;margin-right:-3px;}
+
+/* ─── DETAIL PANEL ─── */
+.detail-panel{
+  margin-top:.65rem;border:0.5px solid var(--border-c);border-radius:12px;
+  padding:.85rem 1rem;background:rgba(228,255,238,0.7);
+  backdrop-filter:blur(14px);display:none;
+}
+.detail-panel.vis{display:block;}
+.det-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px;}
+.det-title{font-size:13px;font-weight:600;color:var(--text-main);}
+.det-meta{font-size:11px;color:var(--text-sub);margin-top:2px;}
+.close-btn{background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;padding:0;}
+.countdown{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 10px;border-radius:999px;margin-top:4px;}
+.cd-past{background:rgba(0,0,0,0.07);color:#6a806a;}
+.cd-now{background:rgba(40,180,90,0.2);color:#1a5a30;}
+.cd-soon{background:rgba(40,180,90,0.15);color:#1a5a30;}
+.cd-future{background:rgba(40,130,255,0.12);color:#0c407c;}
+.det-notes{font-size:11px;color:var(--text-sub);margin-top:6px;font-style:italic;}
+.det-cat{font-size:10px;color:var(--text-muted);margin-top:3px;}
+
+/* ─── SIDEBAR ─── */
+.sidebar{display:flex;flex-direction:column;gap:8px;}
+.side-card{
+  border:0.5px solid var(--border-c);border-radius:12px;
+  padding:.75rem;background:var(--glass-bg2);backdrop-filter:blur(14px);
+}
+.side-hdr{font-size:9.5px;color:var(--text-muted);font-weight:600;letter-spacing:.07em;margin-bottom:7px;text-transform:uppercase;}
+.dept-list{display:flex;flex-direction:column;gap:3px;max-height:180px;overflow-y:auto;}
+.dept-pill{
+  font-size:10px;padding:4px 8px;border-radius:6px;
+  border:0.5px solid var(--border-c);background:rgba(255,255,255,0.5);
+  color:var(--text-main);cursor:pointer;text-align:left;
+  transition:all .12s;display:flex;align-items:center;gap:5px;
+}
+.dept-pill:hover{background:rgba(180,255,210,0.55);}
+.dept-pill.active{background:rgba(46,170,110,0.25);color:var(--green-darker);border-color:var(--border-strong);font-weight:600;}
+.dept-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+.sch-item{
+  display:flex;align-items:flex-start;gap:6px;padding:5px 0;
+  border-bottom:0.5px solid rgba(100,180,120,0.15);cursor:pointer;
+}
+.sch-item:last-child{border-bottom:none;}
+.sch-item:hover .sch-name{color:var(--green-deep);}
+.sch-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+.sch-info{flex:1;min-width:0;}
+.sch-name{font-size:10px;color:var(--text-main);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sch-date{font-size:9px;color:var(--text-muted);}
+.sch-badge{font-size:9px;padding:2px 5px;border-radius:999px;flex-shrink:0;}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.stat-item{
+  text-align:center;padding:7px 4px;
+  background:rgba(195,255,220,0.42);border-radius:7px;
+  border:0.5px solid rgba(100,200,130,0.28);
+}
+.stat-num{font-size:19px;font-weight:600;color:var(--green-dark);}
+.stat-lbl{font-size:8.5px;color:var(--text-muted);margin-top:1px;}
+
+/* ─── MODALS ─── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,40,15,0.5);
+  backdrop-filter:blur(6px);z-index:1000;
+  display:flex;align-items:center;justify-content:center;
+}
+.modal-overlay.hidden{display:none;}
+.modal{
+  background:rgba(244,255,249,0.98);border:0.5px solid rgba(100,200,130,0.5);
+  border-radius:16px;padding:1.3rem;width:340px;max-width:95vw;
+  max-height:92vh;overflow-y:auto;
+}
+.modal h3{font-size:14px;font-weight:600;color:var(--text-main);margin-bottom:1rem;display:flex;align-items:center;gap:6px;}
+.modal label{font-size:11px;color:var(--text-sub);display:block;margin-bottom:3px;margin-top:.5rem;}
+.modal label:first-of-type{margin-top:0;}
+.modal input,.modal select,.modal textarea{
+  width:100%;font-size:12px;padding:7px 10px;border-radius:8px;
+  border:0.5px solid rgba(100,180,120,0.45);background:rgba(255,255,255,0.95);
+  color:var(--text-main);font-family:inherit;margin-bottom:0;
+}
+.modal textarea{resize:vertical;min-height:44px;}
+.date-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.modal-btns{display:flex;gap:8px;margin-top:1rem;}
+.m-save{flex:1;padding:8px;border-radius:8px;border:none;background:var(--green-deep);color:#fff;font-size:12px;font-weight:600;cursor:pointer;}
+.m-save:hover{background:#259060;}
+.m-cancel{padding:8px 13px;border-radius:8px;border:0.5px solid rgba(100,180,120,0.45);background:transparent;color:var(--text-sub);font-size:12px;cursor:pointer;}
+
+/* PIN modal */
+.pin-modal{background:rgba(244,255,249,0.98);border:0.5px solid rgba(100,200,130,0.5);border-radius:16px;padding:1.3rem;width:280px;max-width:95vw;text-align:center;}
+.pin-modal h3{font-size:13px;font-weight:600;color:var(--text-main);margin-bottom:.4rem;}
+.pin-modal p{font-size:11px;color:var(--text-sub);margin-bottom:.8rem;}
+.pin-modal input{width:100%;text-align:center;letter-spacing:.28em;font-size:18px;padding:9px;border-radius:8px;border:0.5px solid rgba(100,180,120,0.48);background:rgba(255,255,255,0.95);color:var(--text-main);font-family:inherit;margin-bottom:.4rem;}
+.pin-err{font-size:10px;color:#b03030;min-height:14px;margin-bottom:.4rem;}
+.pin-btns{display:flex;gap:8px;}
+.pin-ok{flex:1;padding:8px;border-radius:8px;border:none;background:var(--green-deep);color:#fff;font-size:12px;font-weight:600;cursor:pointer;}
+.pin-cancel{padding:8px 12px;border-radius:8px;border:0.5px solid rgba(100,180,120,0.45);background:transparent;color:var(--text-sub);font-size:12px;cursor:pointer;}
+
+/* Msg modal */
+.msg-modal{background:rgba(244,255,249,0.98);border:0.5px solid rgba(0,170,100,0.45);border-radius:16px;padding:1.3rem;width:300px;max-width:95vw;}
+.msg-modal h3{font-size:14px;font-weight:600;color:#004a2a;margin-bottom:.5rem;}
+.msg-modal p{font-size:11px;color:var(--text-sub);margin-bottom:.75rem;}
+.msg-modal textarea{width:100%;font-size:12px;padding:8px 9px;border-radius:8px;border:0.5px solid rgba(0,170,100,0.35);background:rgba(255,255,255,0.95);color:var(--text-main);font-family:inherit;resize:vertical;min-height:80px;margin-bottom:.75rem;}
+.msg-channels{display:flex;flex-direction:column;gap:6px;margin-bottom:.75rem;}
+.ch-btn{
+  padding:8px 12px;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;
+  display:flex;align-items:center;gap:8px;text-decoration:none;
+  border:0.5px solid rgba(0,170,100,0.32);background:rgba(0,220,130,0.1);color:#004a2a;
+}
+.ch-btn:hover{background:rgba(0,220,130,0.22);}
+.ch-viber{background:rgba(120,80,200,0.1);color:#3a1060;border-color:rgba(120,80,200,0.32);}
+.ch-viber:hover{background:rgba(120,80,200,0.22);}
+
+/* toast */
+.toast{
+  position:fixed;bottom:20px;right:20px;z-index:2000;
+  background:var(--green-dark);color:#fff;border-radius:10px;
+  padding:10px 16px;font-size:12px;font-weight:500;
+  opacity:0;transition:opacity .3s;pointer-events:none;
+}
+.toast.show{opacity:1;}
+
+/* print */
+@media print{
+  body{background:#fff!important;}
+  .bg-layer{display:none!important;}
+  .header .hdr-right,.nav-row,.sidebar,.detail-panel,.toast{display:none!important;}
+  .main-layout{grid-template-columns:1fr!important;}
+  .cal-wrap{background:#fff!important;border:1px solid #ccc!important;}
+  .day-headers{background:#c8eedd!important;}
+  .day-cell{background:#fff!important;}
+  .ev-bar .bar-del{display:none!important;}
+  .ev-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+}
+
+/* autosave indicator */
+.save-dot{
+  display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--green-deep);margin-left:6px;vertical-align:middle;
+  opacity:0;transition:opacity .3s;
+}
+.save-dot.pulse{opacity:1;animation:blink .8s ease-in-out 3;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+</style>
+</head>
+<body>
+
+<div class="bg-layer" id="bg-layer"></div>
+
+<!-- ── ADD EVENT MODAL ── -->
+<div class="modal-overlay hidden" id="add-modal">
+  <div class="modal">
+    <h3>&#43; Add new event</h3>
+    <label>Event title *</label>
+    <input type="text" id="ev-title" placeholder="e.g. Budget planning" maxlength="80">
+    <div class="date-pair" style="margin-top:.5rem;">
+      <div>
+        <label>Start date *</label>
+        <input type="date" id="ev-start">
+      </div>
+      <div>
+        <label>End date *</label>
+        <input type="date" id="ev-end">
+      </div>
+    </div>
+    <label>Department *</label>
+    <select id="ev-dept">
+      <option value="">&#8212; Select department &#8212;</option>
+      <option>Administration</option>
+      <option>Ancillary</option>
+      <option>DRRM-H</option>
+      <option>Finance</option>
+      <option>General Services</option>
+      <option>HR Personnel</option>
+      <option>Laboratory</option>
+      <option>Nursing</option>
+      <option>O-COH</option>
+      <option>Procurement</option>
+      <option>Radiology</option>
+      <option>Records</option>
+      <option>Supply</option>
+      <option>Others</option>
+    </select>
+    <label>Category</label>
+    <select id="ev-cat">
+      <option value="">&#8212; Select category &#8212;</option>
+      <option>Accommodation with Meals and Snacks</option>
+      <option>Meals and Snacks</option>
+      <option>Van Rental</option>
+      <option>Venue with Meals and Snacks</option>
+    </select>
+    <label>Notes (optional)</label>
+    <textarea id="ev-notes" placeholder="Additional details..."></textarea>
+    <div class="modal-btns">
+      <button class="m-cancel" id="cancel-add">Cancel</button>
+      <button class="m-save" id="save-add">Add event</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── PIN MODAL ── -->
+<div class="modal-overlay hidden" id="pin-modal">
+  <div class="pin-modal">
+    <h3>&#128274; Owner verification</h3>
+    <p>Enter your owner PIN to permanently delete this event.</p>
+    <input type="password" id="pin-input" placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;" maxlength="6">
+    <div class="pin-err" id="pin-err"></div>
+    <div class="pin-btns">
+      <button class="pin-cancel" id="pin-cancel">Cancel</button>
+      <button class="pin-ok" id="pin-confirm">Delete event</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MESSAGE MODAL ── -->
+<div class="modal-overlay hidden" id="msg-modal">
+  <div class="msg-modal">
+    <h3>&#128172; Send a message</h3>
+    <p>Compose a message to the NMGH administrator (09661583051) and choose your channel.</p>
+    <textarea id="msg-text">Hello, I would like to inquire about the NMGH Calendar of Activities.</textarea>
+    <div class="msg-channels">
+      <a id="sms-link" class="ch-btn" href="#">&#128241; Send via SMS</a>
+      <a id="viber-link" class="ch-btn ch-viber" href="#">&#128153; Send via Viber</a>
+      <a id="wa-link" class="ch-btn" href="#">&#128994; Send via WhatsApp</a>
+    </div>
+    <button class="m-cancel" id="msg-close" style="width:100%;text-align:center;">Close</button>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"></div>
+
+<div class="app-shell">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="hdr-left">
+      <div class="badge">
+        <span class="badge-abbr">NMGH</span>
+        <span class="badge-sub">GEN. HOSPITAL</span>
+      </div>
+      <div class="hdr-titles">
+        <div class="title">&#128197; NMGH Calendar of Activities <span class="save-dot" id="save-dot"></span></div>
+        <div class="sub">Northeastern Misamis General Hospital &nbsp;&middot;&nbsp; FY 2026</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <button class="btn btn-add" id="open-add">&#43; Add event</button>
+      <button class="btn btn-print" id="do-print">&#128438; Print</button>
+      <button class="btn btn-pdf" id="do-pdf">&#128196; Export PDF</button>
+      <button class="btn btn-msg" id="open-msg">&#128172; Message us</button>
+    </div>
+  </div>
+
+  <!-- NAV -->
+  <div class="nav-row">
+    <button class="nav-btn" id="prev-btn">&#9664;</button>
+    <div class="month-label" id="month-label"></div>
+    <button class="nav-btn" id="next-btn">&#9654;</button>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-layout">
+    <div>
+      <div class="cal-wrap">
+        <div class="day-headers">
+          <div class="day-hdr">SUN</div><div class="day-hdr">MON</div><div class="day-hdr">TUE</div>
+          <div class="day-hdr">WED</div><div class="day-hdr">THU</div><div class="day-hdr">FRI</div><div class="day-hdr">SAT</div>
+        </div>
+        <div class="weeks" id="weeks"></div>
+      </div>
+      <div class="detail-panel" id="detail-panel">
+        <div class="det-header">
+          <div>
+            <div class="det-title" id="det-title"></div>
+            <div class="det-meta" id="det-meta"></div>
+            <div class="det-cat" id="det-cat"></div>
+          </div>
+          <button class="close-btn" id="close-det">&#10005;</button>
+        </div>
+        <div id="det-countdown"></div>
+        <div class="det-notes" id="det-notes"></div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="side-card">
+        <div class="side-hdr">Departments</div>
+        <div class="dept-list" id="dept-list"></div>
+      </div>
+      <div class="side-card">
+        <div class="side-hdr">Schedule</div>
+        <div id="sch-list"></div>
+      </div>
+      <div class="side-card">
+        <div class="side-hdr">Summary</div>
+        <div class="stat-grid" id="stat-grid"></div>
+        <div style="margin-top:8px;font-size:9px;color:var(--text-muted);">&#128274; Owner-protected deletions</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   NMGH CALENDAR OF ACTIVITIES — Full App
+   Owner PIN: 862003
+   Auto-saves to localStorage
+═══════════════════════════════════════════════════ */
+
+const OWNER_PIN = "862003";
+const PHONE = "09661583051";
+const PH_INTL = "639661583051";
+const STORAGE_KEY = "nmgh_cal_events_v2";
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+/* ── Background image ── */
+(function(){
+  const bg = document.getElementById("bg-layer");
+  const img = new Image();
+  img.src = "Screenshot_2026-06-21_202948.png";
+  img.onload = function(){
+    bg.style.backgroundImage = "url('" + img.src + "')";
+  };
+  /* fallback: try relative path — the HTML and image should be in the same folder */
+})();
+
+/* ── Department colors ── */
+const DEPT_COLORS = {
+  "Administration": {bg:"rgba(30,155,155,0.22)",text:"#0a4a4a",border:"rgba(30,155,155,0.45)",dot:"#1e9b9b"},
+  "Ancillary":      {bg:"rgba(160,60,200,0.22)", text:"#4a0f70",border:"rgba(160,60,200,0.42)",dot:"#a03cc8"},
+  "DRRM-H":         {bg:"rgba(200,80,30,0.22)",  text:"#5a1800",border:"rgba(200,80,30,0.42)", dot:"#c8501e"},
+  "Finance":        {bg:"rgba(55,138,221,0.28)", text:"#0c447c",border:"rgba(55,138,221,0.45)",dot:"#378add"},
+  "General Services":{bg:"rgba(100,160,50,0.25)",text:"#2a4a0a",border:"rgba(100,160,50,0.42)",dot:"#64a032"},
+  "HR Personnel":   {bg:"rgba(220,140,0,0.25)",  text:"#5a3800",border:"rgba(220,140,0,0.42)", dot:"#dc8c00"},
+  "Laboratory":     {bg:"rgba(60,120,220,0.22)", text:"#0a2a6a",border:"rgba(60,120,220,0.42)",dot:"#3c78dc"},
+  "Nursing":        {bg:"rgba(220,60,130,0.22)", text:"#6a0a30",border:"rgba(220,60,130,0.42)",dot:"#dc3c82"},
+  "O-COH":          {bg:"rgba(0,170,130,0.22)",  text:"#004a3a",border:"rgba(0,170,130,0.42)", dot:"#00aa82"},
+  "Procurement":    {bg:"rgba(140,100,220,0.22)",text:"#3a1070",border:"rgba(140,100,220,0.42)",dot:"#8c64dc"},
+  "Radiology":      {bg:"rgba(30,130,200,0.22)", text:"#0a3a60",border:"rgba(30,130,200,0.42)",dot:"#1e82c8"},
+  "Records":        {bg:"rgba(160,120,50,0.25)", text:"#4a2a00",border:"rgba(160,120,50,0.42)",dot:"#a07832"},
+  "Supply":         {bg:"rgba(180,100,30,0.22)", text:"#5a2800",border:"rgba(180,100,30,0.42)",dot:"#b4641e"},
+  "Others":         {bg:"rgba(100,100,100,0.2)", text:"#2a2a2a",border:"rgba(100,100,100,0.38)",dot:"#646464"},
+};
+function dc(dept){ return DEPT_COLORS[dept] || {bg:"rgba(80,140,80,0.2)",text:"#1a3a22",border:"rgba(80,140,80,0.35)",dot:"#508c50"}; }
+
+/* ── State ── */
+const TODAY = new Date(2026,5,27); TODAY.setHours(0,0,0,0);
+let currentMonth = TODAY.getMonth();
+let currentYear  = TODAY.getFullYear();
+let activeDept   = "all";
+let pendingDeleteId = null;
+let nextId = 100;
+
+/* ── Default events ── */
+const DEFAULT_EVENTS = [
+  {id:1,start:"2026-06-23",end:"2026-06-23",title:"Finance Review — Session 1",       dept:"Finance",  cat:"",                             notes:"Semi-quarterly performance review and end users coordination meeting."},
+  {id:2,start:"2026-07-15",end:"2026-07-15",title:"Inventory Count — 1st Semi Annual",dept:"Supply",   cat:"Venue with Meals and Snacks",  notes:"Physical count of all hospital inventory items."},
+  {id:3,start:"2026-08-11",end:"2026-08-11",title:"Finance Review — Session 2",       dept:"Finance",  cat:"",                             notes:""},
+  {id:4,start:"2026-09-08",end:"2026-09-08",title:"Finance Review — Session 3",       dept:"Finance",  cat:"",                             notes:""},
+  {id:5,start:"2026-10-14",end:"2026-10-14",title:"Finance Review — Session 4",       dept:"Finance",  cat:"",                             notes:""},
+  {id:6,start:"2026-11-10",end:"2026-11-10",title:"Finance Review — Session 5",       dept:"Finance",  cat:"",                             notes:""},
+  {id:7,start:"2026-07-15",end:"2026-12-07",title:"Inventory Count — 2nd Semi Annual",dept:"Supply",   cat:"Meals and Snacks",             notes:"Year-end physical inventory count."},
+];
+
+/* ── Load / Save ── */
+function loadEvents(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ const arr = JSON.parse(raw); if(arr && arr.length) return arr; }
+  }catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_EVENTS));
+}
+function saveEvents(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+    const dot = document.getElementById("save-dot");
+    dot.classList.remove("pulse");
+    void dot.offsetWidth;
+    dot.classList.add("pulse");
+    dot.addEventListener("animationend", ()=>dot.classList.remove("pulse"),{once:true});
+    showToast("Auto-saved");
+  }catch(e){}
+}
+
+let events = loadEvents();
+if(events.length > 0){ nextId = Math.max(...events.map(e=>e.id)) + 1; }
+
+/* ── Helpers ── */
+function parseDate(str){ const p=str.split("-"); const d=new Date(+p[0],+p[1]-1,+p[2]); d.setHours(0,0,0,0); return d; }
+function toDateStr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function dKey(d){ return toDateStr(d); }
+function sameDay(a,b){ return dKey(a)===dKey(b); }
+function daysUntil(d){ return Math.round((d-TODAY)/86400000); }
+function fmtDate(d){ return d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}); }
+function inRange(d,s,e){ return d>=s && d<=e; }
+
+function filteredEvents(){
+  return activeDept==="all" ? [...events] : events.filter(e=>e.dept===activeDept);
+}
+function eventsOnDate(d){
+  return filteredEvents().filter(ev=>{
+    const s=parseDate(ev.start), e=parseDate(ev.end);
+    return inRange(d,s,e);
+  });
+}
+function allDepts(){
+  const s=new Set(); events.forEach(e=>{if(e.dept)s.add(e.dept);}); return [...s].sort();
+}
+
+/* ── Toast ── */
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),2000);
+}
+
+/* ══ RENDER CALENDAR ══ */
+function renderCalendar(){
+  document.getElementById("month-label").textContent = MONTHS[currentMonth]+" "+currentYear;
+  const first = new Date(currentYear,currentMonth,1);
+  const sd = first.getDay();
+  const dim = new Date(currentYear,currentMonth+1,0).getDate();
+  const dip = new Date(currentYear,currentMonth,0).getDate();
+  const weeks = document.getElementById("weeks"); weeks.innerHTML="";
+
+  let cells=[];
+  for(let i=sd-1;i>=0;i--) cells.push({day:dip-i,m:currentMonth-1,y:currentYear,other:true});
+  for(let d=1;d<=dim;d++) cells.push({day:d,m:currentMonth,y:currentYear,other:false});
+  while(cells.length%7!==0) cells.push({day:cells.length-dim-sd+1,m:currentMonth+1,y:currentYear,other:true});
+
+  for(let w=0;w<cells.length/7;w++){
+    const row = document.createElement("div"); row.className="week-row";
+    for(let d=0;d<7;d++){
+      const c = cells[w*7+d];
+      const cd = new Date(c.y,c.m,c.day); cd.setHours(0,0,0,0);
+      const isToday = sameDay(cd,TODAY);
+      const cell = document.createElement("div");
+      cell.className="day-cell"+(c.other?" other-month":"")+(isToday?" today":"");
+      const num = document.createElement("div"); num.className="day-num"; num.textContent=c.day;
+      cell.appendChild(num);
+
+      eventsOnDate(cd).forEach(ev=>{
+        const s=parseDate(ev.start), e=parseDate(ev.end);
+        const isStart=sameDay(cd,s), isEnd=sameDay(cd,e);
+        const isWeekStart=(d===0);
+        const col=dc(ev.dept);
+        const bar=document.createElement("div");
+        let cls="ev-bar";
+        if(isStart && isEnd) cls+=" bar-single";
+        else if(isStart) cls+=" bar-start-only";
+        else if(isEnd) cls+=" bar-end";
+        else cls+=" bar-mid";
+        bar.className=cls;
+        bar.style.cssText="background:"+col.bg+";color:"+col.text+";border:0.5px solid "+col.border+";";
+        /* Always show department name on every cell of the event range */
+        bar.innerHTML='<span class="bar-label">'+escHtml(ev.dept||ev.title)+'</span><button class="bar-del" title="Delete (owner only)" tabindex="-1">&#10005;</button>';
+        bar.querySelector(".bar-label").addEventListener("click",()=>showDetail(ev));
+        bar.querySelector(".bar-del").addEventListener("click",(evt)=>{evt.stopPropagation();openPin(ev.id);});
+        cell.appendChild(bar);
+      });
+      row.appendChild(cell);
+    }
+    weeks.appendChild(row);
+  }
+}
+
+function escHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* ══ DETAIL ══ */
+function showDetail(ev){
+  const s=parseDate(ev.start), e=parseDate(ev.end);
+  document.getElementById("detail-panel").classList.add("vis");
+  document.getElementById("det-title").textContent=ev.title;
+  const range=sameDay(s,e)?fmtDate(s):(fmtDate(s)+" → "+fmtDate(e));
+  document.getElementById("det-meta").textContent="📍 "+(ev.dept||"General")+" · 📅 "+range;
+  document.getElementById("det-cat").textContent=ev.cat?"🗂 "+ev.cat:"";
+  const diffStart=daysUntil(s), diffEnd=daysUntil(e);
+  let cls,txt;
+  if(diffEnd<0){cls="cd-past";txt="Completed";}
+  else if(diffStart<=0){cls="cd-now";txt="Ongoing now";}
+  else if(diffStart<=7){cls="cd-soon";txt="Starts in "+diffStart+" day"+(diffStart===1?"":"s");}
+  else{cls="cd-future";txt="Starts in "+diffStart+" days";}
+  document.getElementById("det-countdown").innerHTML='<span class="countdown '+cls+'">&#128336; '+txt+'</span>';
+  document.getElementById("det-notes").textContent=ev.notes||"";
+}
+
+/* ══ SIDEBAR ══ */
+function renderDepts(){
+  const c=document.getElementById("dept-list"); c.innerHTML="";
+  const all=document.createElement("button"); all.className="dept-pill"+(activeDept==="all"?" active":"");
+  all.innerHTML='<span class="dept-dot" style="background:#2eaa6e"></span>All departments';
+  all.onclick=()=>{activeDept="all";renderAll();document.getElementById("detail-panel").classList.remove("vis");};
+  c.appendChild(all);
+  allDepts().forEach(d=>{
+    const btn=document.createElement("button"); btn.className="dept-pill"+(activeDept===d?" active":"");
+    btn.innerHTML='<span class="dept-dot" style="background:'+dc(d).dot+'"></span>'+escHtml(d);
+    btn.onclick=()=>{activeDept=d;renderAll();document.getElementById("detail-panel").classList.remove("vis");};
+    c.appendChild(btn);
+  });
+}
+
+function renderSchedule(){
+  const c=document.getElementById("sch-list"); c.innerHTML="";
+  const sorted=filteredEvents().slice().sort((a,b)=>parseDate(a.start)-parseDate(b.start));
+  if(!sorted.length){c.innerHTML='<div style="font-size:10px;color:var(--text-muted);padding:4px 0;">No events.</div>';return;}
+  sorted.forEach(ev=>{
+    const s=parseDate(ev.start), e=parseDate(ev.end);
+    const diffStart=daysUntil(s), diffEnd=daysUntil(e);
+    const ended=diffEnd<0;
+    const item=document.createElement("div"); item.className="sch-item";
+    let bs,bt;
+    if(ended){bs="background:rgba(0,0,0,0.07);color:#6a806a";bt="Done";}
+    else if(diffStart<=0){bs="background:rgba(40,180,90,0.2);color:#1a5a30";bt="Now";}
+    else if(diffStart<=7){bs="background:rgba(40,180,90,0.18);color:#1a5a30";bt=diffStart+"d";}
+    else{bs="background:rgba(40,130,255,0.13);color:#0c407c";bt=diffStart+"d";}
+    const dr=sameDay(s,e)?fmtDate(s):(s.toLocaleDateString("en-US",{month:"short",day:"numeric"})+"–"+fmtDate(e));
+    item.innerHTML='<div class="sch-dot" style="background:'+dc(ev.dept).dot+'"></div><div class="sch-info"><div class="sch-name">'+escHtml(ev.title)+'</div><div class="sch-date">'+escHtml(dr)+'</div></div><span class="sch-badge" style="'+bs+'">'+bt+'</span>';
+    item.onclick=()=>{currentMonth=s.getMonth();currentYear=s.getFullYear();renderCalendar();showDetail(ev);};
+    c.appendChild(item);
+  });
+}
+
+function renderStats(){
+  const all=filteredEvents();
+  const done=all.filter(e=>daysUntil(parseDate(e.end))<0).length;
+  const active=all.filter(e=>daysUntil(parseDate(e.end))>=0).length;
+  const nxt=all.filter(e=>daysUntil(parseDate(e.start))>0).sort((a,b)=>parseDate(a.start)-parseDate(b.start))[0];
+  document.getElementById("stat-grid").innerHTML=
+    '<div class="stat-item"><div class="stat-num">'+all.length+'</div><div class="stat-lbl">Total</div></div>'+
+    '<div class="stat-item"><div class="stat-num" style="color:#8aaa9a">'+done+'</div><div class="stat-lbl">Done</div></div>'+
+    '<div class="stat-item"><div class="stat-num">'+active+'</div><div class="stat-lbl">Active</div></div>'+
+    '<div class="stat-item"><div class="stat-num" style="color:#9a6010">'+(nxt?daysUntil(parseDate(nxt.start)):"—")+'</div><div class="stat-lbl">Days to next</div></div>';
+}
+
+function renderAll(){ renderDepts(); renderCalendar(); renderSchedule(); renderStats(); }
+
+/* ══ ADD EVENT ══ */
+document.getElementById("open-add").onclick=()=>{
+  const today=toDateStr(new Date());
+  document.getElementById("ev-start").value=today;
+  document.getElementById("ev-end").value=today;
+  document.getElementById("ev-title").value="";
+  document.getElementById("ev-dept").value="";
+  document.getElementById("ev-cat").value="";
+  document.getElementById("ev-notes").value="";
+  document.getElementById("add-modal").classList.remove("hidden");
+};
+document.getElementById("ev-start").onchange=function(){
+  if(document.getElementById("ev-end").value<this.value) document.getElementById("ev-end").value=this.value;
+};
+document.getElementById("cancel-add").onclick=()=>document.getElementById("add-modal").classList.add("hidden");
+document.getElementById("save-add").onclick=()=>{
+  const title=document.getElementById("ev-title").value.trim();
+  const sv=document.getElementById("ev-start").value;
+  const ev2=document.getElementById("ev-end").value;
+  const dept=document.getElementById("ev-dept").value;
+  const cat=document.getElementById("ev-cat").value;
+  if(!title||!sv||!ev2||!dept){showToast("Please fill in title, dates and department.");return;}
+  if(ev2<sv){showToast("End date cannot be before start date.");return;}
+  const newEv={id:nextId++,start:sv,end:ev2,title,dept,cat,notes:document.getElementById("ev-notes").value.trim()};
+  events.push(newEv);
+  saveEvents();
+  document.getElementById("add-modal").classList.add("hidden");
+  currentMonth=parseDate(sv).getMonth(); currentYear=parseDate(sv).getFullYear();
+  renderAll();
+  document.getElementById("detail-panel").classList.remove("vis");
+};
+
+/* ══ PIN / DELETE ══ */
+function openPin(id){
+  pendingDeleteId=id;
+  document.getElementById("pin-input").value="";
+  document.getElementById("pin-err").textContent="";
+  document.getElementById("pin-modal").classList.remove("hidden");
+  setTimeout(()=>document.getElementById("pin-input").focus(),80);
+}
+document.getElementById("pin-cancel").onclick=()=>{document.getElementById("pin-modal").classList.add("hidden");pendingDeleteId=null;};
+document.getElementById("pin-confirm").onclick=()=>{
+  if(document.getElementById("pin-input").value.trim()!==OWNER_PIN){
+    document.getElementById("pin-err").textContent="Incorrect PIN. Try again."; return;
+  }
+  events=events.filter(e=>e.id!==pendingDeleteId);
+  saveEvents();
+  document.getElementById("pin-modal").classList.add("hidden");
+  pendingDeleteId=null;
+  document.getElementById("detail-panel").classList.remove("vis");
+  renderAll();
+  showToast("Event deleted");
+};
+document.getElementById("pin-input").onkeydown=e=>{if(e.key==="Enter")document.getElementById("pin-confirm").click();};
+
+/* ══ MESSAGE ══ */
+function updateLinks(){
+  const txt=encodeURIComponent(document.getElementById("msg-text").value||"Hello");
+  document.getElementById("sms-link").href="sms:"+PHONE+"?body="+txt;
+  document.getElementById("viber-link").href="viber://chat?number=%2B"+PH_INTL+"&text="+txt;
+  document.getElementById("wa-link").href="https://wa.me/"+PH_INTL+"?text="+txt;
+}
+document.getElementById("open-msg").onclick=()=>{updateLinks();document.getElementById("msg-modal").classList.remove("hidden");};
+document.getElementById("msg-text").oninput=updateLinks;
+document.getElementById("msg-close").onclick=()=>document.getElementById("msg-modal").classList.add("hidden");
+
+/* ══ PRINT ══ */
+document.getElementById("do-print").onclick=()=>window.print();
+
+/* ══ PDF EXPORT ══ */
+document.getElementById("do-pdf").onclick=()=>{
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+  const pw=doc.internal.pageSize.getWidth(), ph=doc.internal.pageSize.getHeight();
+  doc.setFillColor(232,248,238); doc.rect(0,0,pw,ph,"F");
+  doc.setFillColor(46,170,110); doc.roundedRect(10,8,pw-20,14,3,3,"F");
+  doc.setTextColor(255,255,255); doc.setFontSize(13); doc.setFont("helvetica","bold");
+  doc.text("NMGH Calendar of Activities",pw/2,17,{align:"center"});
+  doc.setFontSize(7); doc.setFont("helvetica","normal");
+  doc.text("Northeastern Misamis General Hospital · FY 2026 · "+MONTHS[currentMonth]+" "+currentYear,pw/2,22,{align:"center"});
+  const first=new Date(currentYear,currentMonth,1);
+  const sd2=first.getDay(), dim=new Date(currentYear,currentMonth+1,0).getDate();
+  const dip=new Date(currentYear,currentMonth,0).getDate();
+  const sx=10, sy=30, cw=(pw-20)/7, hh=7;
+  doc.setFillColor(100,210,150); doc.rect(sx,sy,pw-20,hh,"F");
+  const days2=["SUN","MON","TUE","WED","THU","FRI","SAT"];
+  doc.setTextColor(20,60,30); doc.setFontSize(7); doc.setFont("helvetica","bold");
+  days2.forEach((d,i)=>doc.text(d,sx+i*cw+cw/2,sy+4.5,{align:"center"}));
+  let cells2=[];
+  for(let i=sd2-1;i>=0;i--) cells2.push({day:dip-i,m:currentMonth-1,o:true});
+  for(let d=1;d<=dim;d++){ const cd=new Date(currentYear,currentMonth,d); cd.setHours(0,0,0,0); cells2.push({day:d,m:currentMonth,o:false,cd}); }
+  while(cells2.length%7!==0) cells2.push({day:cells2.length-dim-sd2+1,o:true});
+  const rows=cells2.length/7, ch=(ph-sy-hh-12)/rows;
+  cells2.forEach((c,idx)=>{
+    const col2=idx%7, row=Math.floor(idx/7);
+    const x=sx+col2*cw, y=sy+hh+row*ch;
+    const evs=c.cd?eventsOnDate(c.cd):[];
+    doc.setFillColor(c.o?248:255,c.o?252:255,c.o?250:255); doc.rect(x,y,cw,ch,"F");
+    doc.setDrawColor(180,220,195); doc.rect(x,y,cw,ch,"S");
+    const isToday2=c.cd&&sameDay(c.cd,TODAY);
+    if(isToday2){doc.setFillColor(200,240,215); doc.rect(x,y,cw,ch,"F");}
+    doc.setTextColor(c.o?180:40,c.o?200:80,c.o?190:50); doc.setFontSize(6); doc.setFont("helvetica","bold");
+    doc.text(String(c.day),x+1.5,y+3.5);
+    evs.slice(0,4).forEach((ev,ei)=>{
+      doc.setFillColor(220,240,228); doc.roundedRect(x+0.5,y+4.5+ei*3.8,cw-1,3.2,0.5,0.5,"F");
+      doc.setTextColor(20,60,40); doc.setFontSize(5); doc.setFont("helvetica","normal");
+      doc.text((ev.dept||ev.title).slice(0,15),x+1.5,y+6.8+ei*3.8);
+    });
+  });
+  const listY=sy+hh+rows*ch+4;
+  if(listY<ph-20){
+    doc.setTextColor(30,80,50); doc.setFontSize(8); doc.setFont("helvetica","bold");
+    doc.text("Schedule",sx,listY+4);
+    doc.setFontSize(6); doc.setFont("helvetica","normal"); doc.setTextColor(50,100,70);
+    const upcoming=filteredEvents().filter(e=>daysUntil(parseDate(e.end))>=0).sort((a,b)=>parseDate(a.start)-parseDate(b.start)).slice(0,8);
+    upcoming.forEach((ev,i)=>{
+      const s3=parseDate(ev.start), e3=parseDate(ev.end);
+      const range=sameDay(s3,e3)?fmtDate(s3):(fmtDate(s3)+" - "+fmtDate(e3));
+      doc.text("• "+ev.title+" | "+range+" | "+(ev.dept||"General")+(ev.cat?" | "+ev.cat:""),sx+2,listY+10+i*5);
+    });
+  }
+  doc.save("NMGH_Calendar_"+MONTHS[currentMonth]+"_"+currentYear+".pdf");
+};
+
+/* ══ NAV ══ */
+document.getElementById("close-det").onclick=()=>document.getElementById("detail-panel").classList.remove("vis");
+document.getElementById("prev-btn").onclick=()=>{currentMonth--;if(currentMonth<0){currentMonth=11;currentYear--;}renderAll();};
+document.getElementById("next-btn").onclick=()=>{currentMonth++;if(currentMonth>11){currentMonth=0;currentYear++;}renderAll();};
+
+/* ══ CLOSE MODALS ON OVERLAY CLICK ══ */
+["add-modal","pin-modal","msg-modal"].forEach(id=>{
+  document.getElementById(id).addEventListener("click",function(e){
+    if(e.target===this){this.classList.add("hidden"); pendingDeleteId=null;}
+  });
+});
+
+/* ══ INIT ══ */
+renderAll();
+</script>
+</body>
+</html>
